@@ -34,6 +34,7 @@ grpc FROM TO... {
     tls_servername NAME
     policy random|round_robin|sequential
     fallthrough [ZONES...]
+    zone_transfer
 }
 ~~~
 
@@ -64,6 +65,16 @@ key exchange mechanisms use the Go `crypto/tls` defaults.
   don't actually belong to that zone (e.g., search path queries). If **[ZONES...]** is omitted, then
   fallthrough happens for all zones. If specific zones are listed, then only queries for those zones
   will be subject to fallthrough.
+
+* `zone_transfer` makes *grpc* a record source for the [*transfer*](/plugins/transfer/)
+  plugin in the same server block. The *transfer* plugin controls access and
+  serves transfers over TCP. The authoritative gRPC upstream must support AXFR
+  and IXFR via the existing unary `DnsService.Query` RPC. Return the full zone in
+  the answer section of one DNS message, with matching opening and closing SOAs.
+  For IXFR, return the current SOA if the requested serial is current or newer,
+  or return the full zone if it is older. Return NXDOMAIN or NOTAUTH for zones
+  the upstream does not serve. Transfer results must fit in one DNS message
+  (65,535 bytes).
 
 Also note the TLS config is "global" for the whole grpc proxy if you need a different
 `tls-name` for different upstreams you're out of luck.
@@ -155,6 +166,20 @@ example.org {
         fallthrough
     }
     forward . 8.8.8.8
+}
+~~~
+
+Serve transfers for an authoritative gRPC upstream, allowing the secondary
+at 192.0.2.53 to transfer `example.net`:
+
+~~~ corefile
+example.net {
+    transfer {
+        to 192.0.2.53
+    }
+    grpc . 127.0.0.1:9005 {
+        zone_transfer
+    }
 }
 ~~~
 

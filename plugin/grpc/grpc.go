@@ -21,8 +21,9 @@ type GRPC struct {
 	proxies []*Proxy
 	p       Policy
 
-	from    string
-	ignored []string
+	from         string
+	ignored      []string
+	zoneTransfer bool
 
 	tlsConfig     *tls.Config
 	tlsServerName string
@@ -40,6 +41,11 @@ func (g *GRPC) ServeDNS(ctx context.Context, w dns.ResponseWriter, r *dns.Msg) (
 		}
 		// No next plugin, return SERVFAIL
 		return dns.RcodeServerFailure, nil
+	}
+
+	// When enabled, the transfer plugin must authorize and frame transfers.
+	if g.zoneTransfer && (state.QType() == dns.TypeAXFR || state.QType() == dns.TypeIXFR) {
+		return dns.RcodeRefused, nil
 	}
 
 	var (

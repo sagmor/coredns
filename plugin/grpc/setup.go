@@ -142,6 +142,11 @@ func parseBlock(c *caddy.Controller, g *GRPC) error {
 		default:
 			return c.Errf("unknown policy '%s'", x)
 		}
+	case "zone_transfer":
+		if c.NextArg() {
+			return c.ArgErr()
+		}
+		g.zoneTransfer = true
 	case "fallthrough":
 		g.Fall.SetZonesFromArgs(c.RemainingArgs())
 	default:
